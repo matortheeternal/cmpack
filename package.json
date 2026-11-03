@@ -1,0 +1,19 @@
+{
+  "name": "cmpack",
+  "version": "0.1.0",
+  "description": "Packages card magician extensions.",
+  "license": "MIT",
+  "author": "mator",
+  "type": "module",
+  "bin": {
+    "cmpack": "bin/cmpack.js"
+  },
+  "dependencies": {
+    "cac": "^7.1.0",
+    "fflate": "^0.8.3",
+    "sanitize-filename": "^1.6.4"
+  },
+  "scripts": {
+    "test": "node --experimental-test-coverage --test-coverage-include=\"src/**/*.js\" --test-coverage-include=\"bin/*.js\" --test-coverage-lines=98 --test-coverage-branches=98 --test-coverage-functions=93 --test test/*.test.js"
+  }
+}
