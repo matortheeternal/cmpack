@@ -2,5 +2,7 @@
   "id": "",
   "gameId": "",
   "description": "",
-  "version": "0.0"
+  "author": "",
+  "version": "0.0",
+  "dependencies": {}
 }
