@@ -34,13 +34,33 @@ cmpack new template
 cmpack new exporter
 ```
 
+## `request-access`
+
+Requests publishing access. The command prompts for a display name, an optional
+contact email, and a description of the extensions you intend to publish.
+
+The command can also be used to check the status of your access request. Requests are
+approved manually.
+
+```sh
+cmpack request-access
+```
+
+Review the printed details and answer `yes` to submit. Answer `no` to enter all
+fields again. Ending input before confirmation cancels the request.
+
 ## `publish`
 
-Builds and submits a `.cmpkg`.
+Builds or accepts an existing `.cmpkg` and submits it for human review.
+
+With no archive argument, the current directory is packaged. Publication supports **one
+extension per archive**.
+
+There is a size limit of 300 MiB and 10,000 entries.
 
 ```sh
 cmpack publish
-cmpack publish cardparts-magic-M15-Name-0.1.cmpkg
+cmpack publish game-magic-0.1.cmpkg
 ```
 
 ## `version`

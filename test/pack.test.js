@@ -29,7 +29,7 @@ const sources = [
 test('pack recursively discovers all types and preserves nested text and binary files', t => {
     const cwd = workspace(t);
     const output = path.join(cwd, 'bundle.cmpkg');
-    assert.equal(pack([path.join(fixtures, 'bundle')], { output }), output);
+    assert.equal(pack([path.join(fixtures, 'bundle')], { output: output.slice(0, -6) }), output);
     assertArchive(output, sources);
 });
 for (const [source, target] of sources) {
@@ -39,7 +39,7 @@ for (const [source, target] of sources) {
         const metadata = fs.readdirSync(folder).find(name => name.endsWith('.json'));
         for (const input of [folder, path.join(folder, metadata)]) {
             const output = path.join(cwd, 'single.cmpkg');
-            pack([input], { output, force: true });
+            pack([input], { output: output.slice(0, -6), force: true });
             assertArchive(output, [[source, target]]);
         }
     });
@@ -50,29 +50,30 @@ test('CLI explicit and default pack use cwd and metadata for naming', t => {
         fs.cpSync(path.join(fixtures, 'bundle/game'), cwd, { recursive: true });
         const result = cli(cwd, ...args);
         assert.equal(result.status, 0, result.stderr);
-        assert.match(result.stdout, /Packaged archive Sample Game-1.2.3.cmpkg/);
-        assertArchive(path.join(cwd, 'Sample Game-1.2.3.cmpkg'), [sources[0]]);
+        assert.match(result.stdout, /Packaged archive game-sample-game-1.2.3.cmpkg/);
+        assertArchive(path.join(cwd, 'game-sample-game-1.2.3.cmpkg'), [sources[0]]);
     }
 });
-test('CLI accepts multiple paths, package naming options, and sanitizes filenames', t => {
+test('CLI accepts multiple paths with an explicit output basename', t => {
     const cwd = workspace(t);
-    const result = cli(cwd, 'pack', path.join(fixtures, 'bundle/game'), path.join(fixtures, 'bundle/exporter'), '--name', 'Bundle:Name', '--package-version', '3.0.0');
+    const result = cli(cwd, 'pack', path.join(fixtures, 'bundle/game'),
+        path.join(fixtures, 'bundle/exporter'), '--output', 'Bundle');
     assert.equal(result.status, 0, result.stderr);
-    assertArchive(path.join(cwd, 'Bundle-Name-3.0.0.cmpkg'), [sources[0], sources[2]]);
+    assertArchive(path.join(cwd, 'Bundle.cmpkg'), [sources[0], sources[2]]);
 });
 test('CLI output, overwrite protection, and force work for both aliases', t => {
     const cwd = workspace(t);
     const input = path.join(fixtures, 'bundle/game');
     const output = path.join(cwd, 'custom.cmpkg');
     fs.writeFileSync(output, 'existing');
-    let result = cli(cwd, 'pack', input, '--output', output);
+    let result = cli(cwd, 'pack', input, '--output', output.slice(0, -6));
     assert.equal(result.status, 1);
     assert.match(result.stderr, /exists.*--force/);
     assert.equal(fs.readFileSync(output, 'utf8'), 'existing');
-    result = cli(cwd, 'pack', input, '-o', output, '-f');
+    result = cli(cwd, 'pack', input, '-o', output.slice(0, -6), '-f');
     assert.equal(result.status, 0, result.stderr);
     assertArchive(output, [sources[0]]);
-    result = cli(cwd, input, '--output', output, '--force');
+    result = cli(cwd, input, '--output', output.slice(0, -6), '--force');
     assert.equal(result.status, 0, result.stderr);
 });
 const errors = [
@@ -82,10 +83,7 @@ const errors = [
     [['invalid/malformed'], {}, /JSON|position|property/i],
     [['invalid/missing-id'], {}, /has no ID/],
     [['bundle/game', 'invalid/duplicate'], {}, /Duplicate extension id/],
-    [['bundle/game', 'bundle/exporter'], {}, /provide a name/],
-    [['bundle/game', 'bundle/exporter'], { name: 'Bundle' }, /provide a version.*--package-version/],
-    [['unnamed'], {}, /provide a name/],
-    [['unnamed'], { name: 'Unnamed' }, /provide a version/]
+    [['bundle/game', 'bundle/exporter'], {}, /provide.*output path.*--output/s]
 ];
 for (const [inputs, options, message] of errors) {
     test(`pack rejects ${inputs.join(', ')} with ${JSON.stringify(options)}`, () => {
@@ -102,6 +100,6 @@ test('CLI reports write failures with nonzero status and no success message', t 
 });
 test('explicit output supports metadata without a name or version', t => {
     const output = path.join(workspace(t), 'fallback.cmpkg');
-    pack([path.join(fixtures, 'unnamed')], { output, name: 'Fallback', version: '1' });
+    pack([path.join(fixtures, 'unnamed')], { output: output.slice(0, -6) });
     assertArchive(output, [['unnamed', 'games/unnamed']]);
 });

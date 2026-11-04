@@ -73,19 +73,22 @@ function validateUniqueExtensions(extensions) {
     }
 }
 
-function getExtensionArchiveName(extension, options) {
-    const name = extension?.metadata?.name || options.name;
-    const version = extension?.metadata?.version || options.packageVersion;
-    if (!name)
-        throw new Error(`You must provide a name with --name`);
-    if (!version)
-        throw new Error(`You must provide a version with --package-version`);
-    return sanitize(`${name}-${version}.cmpkg`, { replacement: '-' });
+function getExtensionArchiveName(extension) {
+    const type = extension.extensionFolder.slice(0, -1);
+    const name = extension.metadata?.id;
+    const version = extension.metadata?.version;
+    return sanitize(`${type}-${name}-${version}.cmpkg`, { replacement: '-' });
 }
 
 function getOutputFilename(extensions, options) {
-    const singleExtension = extensions.length === 1 ? extensions[0] : null;
-    return getExtensionArchiveName(singleExtension, options);
+    if (options.output) return options.output + '.cmpkg';
+    if (extensions.length !== 1) {
+        throw new Error(
+            'When packaging more than one extension you must provide '
+            + 'an output path with --output'
+        );
+    }
+    return getExtensionArchiveName(extensions[0]);
 }
 
 function getCanonicalExtensionPath(extension) {
@@ -99,22 +102,19 @@ function getExtensionFiles(sourcePath) {
         .filter(localPath => fs.lstatSync(path.join(sourcePath, localPath)).isFile());
 }
 
+function addExtensionEntries(entries, extension) {
+    const sourceRoot = path.dirname(extension.filePath);
+    const targetRoot = getCanonicalExtensionPath(extension);
+    for (const localPath of getExtensionFiles(sourceRoot)) {
+        const sourcePath = path.join(sourceRoot, localPath);
+        const targetPath = path.posix.join(targetRoot, ...localPath.split(path.sep));
+        entries[targetPath] = new Uint8Array(fs.readFileSync(sourcePath));
+    }
+}
+
 function createArchive(outputFileName, extensions) {
     const entries = {};
-    for (const extension of extensions) {
-        const extensionSourcePath = path.dirname(extension.filePath);
-        const extensionTargetPath = getCanonicalExtensionPath(extension);
-        const extensionFiles = getExtensionFiles(extensionSourcePath);
-        for (const localPath of extensionFiles) {
-            const sourcePath = path.join(extensionSourcePath, localPath);
-            const targetPath = path.posix.join(
-                extensionTargetPath,
-                ...localPath.split(path.sep)
-            );
-            const buffer = fs.readFileSync(sourcePath);
-            entries[targetPath] = new Uint8Array(buffer);
-        }
-    }
+    for (const extension of extensions) addExtensionEntries(entries, extension);
     const archive = zipSync(entries, { level: 6 });
     fs.writeFileSync(outputFileName, archive);
 }
@@ -125,7 +125,7 @@ export default function pack(paths, options = {}) {
     if (!extensions.length)
         throw new Error('No extensions found at ' + paths.join(", "));
     validateUniqueExtensions(extensions);
-    const filename = options.output || getOutputFilename(extensions, options);
+    const filename = getOutputFilename(extensions, options);
     if (fs.existsSync(filename) && !options.force)
         throw new Error(`Archive ${filename} exists. Use --force to overwrite.`);
     createArchive(filename, extensions);

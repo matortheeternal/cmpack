@@ -5,14 +5,13 @@ import pkg from '../package.json' with { type: 'json' };
 
 import pack from '../src/pack.js';
 import createExtension, { extensionTypes } from '../src/createExtension.js';
+import requestAccess from '../src/requestAccess.js';
 import publish from '../src/publish.js';
 
 const cli = cac('cmpack');
 
 function addPackOptions(command) {
     return command
-        .option('--name <name>', 'Package name')
-        .option('--package-version <version>', 'Package version')
         .option('-o, --output <path>', 'Output archive path')
         .option('-f, --force', 'Overwrite existing archives');
 }
@@ -30,18 +29,37 @@ addPackOptions(cli.command('pack [...paths]', 'Pack modules into a .cmpkg archiv
     .action(packCommand);
 
 // Create an extension
-cli.command('new <type>', `Create a new extension (${extensionTypes.join(', ')})`)
-    .action(async (type) => {
-        if (!extensionTypes.includes(type))
-            throw new Error(`Unknown extension type: ${type}`);
-        await createExtension(type);
-    });
+cli.command(
+    'new <type>',
+    `Create a new extension (${extensionTypes.join(', ')})`
+).action(async (type) => {
+    if (!extensionTypes.includes(type))
+        throw new Error(`Unknown extension type: ${type}`);
+    await createExtension(type);
+});
 
-// Publish a package
-addPackOptions(cli.command('publish [archive]', 'Publish a .cmpkg archive'))
+function addRegistryOptions(command) {
+    return command
+        .option('--registry <origin>', 'Registry origin (or CMPACK_REGISTRY)')
+        .option('--key-dir <directory>', 'Publishing key directory (or CMPACK_KEY_DIR)');
+}
+
+addRegistryOptions(cli.command('request-access', 'Request publishing access'))
+    .option('--name <name>', 'Publisher display name')
+    .option('--email <email>', 'Optional contact email')
+    .option('--description <text>', 'Extensions you intend to publish')
+    .action(requestAccess);
+
+addRegistryOptions(
+    addPackOptions(cli.command('publish [archive]', 'Submit a .cmpkg for review'))
+)
+    .option(
+        '--idempotency-key <key>',
+        'Explicit retry identity for a replacement submission'
+    )
     .action(async (archive, options) => {
-        const archivePath = archive ?? await pack(['.'], options);
-        await publish(archivePath);
+        const archivePath = archive ?? (await pack(['.'], options));
+        await publish(archivePath, options);
     });
 
 cli.help();

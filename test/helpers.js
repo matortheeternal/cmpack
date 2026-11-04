@@ -1,3 +1,4 @@
+import readline from 'node:readline';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,4 +18,24 @@ export function cli(cwd, ...args) {
     });
     if (result.error) throw result.error;
     return result;
+}
+
+export function setEnvironment(t, name, value) {
+    const previous = process.env[name];
+    t.after(() => {
+        if (previous === undefined) { delete process.env[name]; return; }
+        process.env[name] = previous;
+    });
+    if (value === undefined) { delete process.env[name]; return; }
+    process.env[name] = value;
+}
+
+export function confirmApplications(t) {
+    t.mock.method(readline, 'createInterface', () => ({
+        async *[Symbol.asyncIterator]() {
+            yield '';
+            yield 'yes';
+        },
+        close() {}
+    }));
 }

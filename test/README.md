@@ -2,8 +2,6 @@ Run `npm test` with Node.js 24 or newer. The suite uses Node's built-in test
 runner and V8 coverage, with no extra test dependencies. Each run reports
 line, branch, and function coverage for `src/` and `bin/`, including CLI
 subprocesses, and enforces minimums of 98%, 98%, and 93% respectively.
-The unfinished `publish` command is included in the report but is outside
-this suite's scope.
 
 `new.test.js` exercises all four extension types through the CLI, verifies
 copied bytes, and checks preservation of existing files and invalid arguments.
@@ -15,3 +13,13 @@ asset directory with binary content, unrelated files, metadata missing naming
 fields, malformed JSON, missing IDs, and duplicate IDs. Fixtures are read-only
 inputs; generated archives and scaffolds use temporary directories removed
 after each test. Tests can run from any working directory via the CLI helper.
+
+`registry.test.js` verifies the RFC 9421 profile, exact body digests, key reuse and
+permissions, field-by-field prompts, cancellation, manifest extraction, error
+messages, and safe upload retries. `cliRegistry.test.js` runs real CLI subprocesses
+against a signature-verifying HTTP fixture, including automatic packaging.
+
+`npm run test:registry` separately runs `registry.integration.js` against an actual
+cm-registry checkout selected by `CM_REGISTRY_SOURCE` (default `../cm-registry`).
+It uses temporary storage and the real endpoint handlers to exercise approval,
+private upload/review/publication, integrity, ownership, and credential revocation.
