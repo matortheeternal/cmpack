@@ -449,7 +449,7 @@ test('key storage refuses symlinks, corrupt files, mismatched pairs and write fa
     assert.equal(raced.fingerprint, a.fingerprint);
 });
 
-test('registry factory supports environment and local defaults; status without notes', async t => {
+test('registry factory supports environment overrides and the production default; status without notes', async t => {
     confirmApplications(t);
     quiet(t);
     const directory = workspace(t);
@@ -457,7 +457,7 @@ test('registry factory supports environment and local defaults; status without n
     setEnvironment(t, 'CMPACK_REGISTRY', origin);
     assert.equal((await createRegistryClient({})).origin, origin);
     setEnvironment(t, 'CMPACK_REGISTRY', undefined);
-    assert.equal((await createRegistryClient({})).origin, 'http://127.0.0.1:8787');
+    assert.equal((await createRegistryClient({})).origin, 'https://cm-registry.fly.dev');
     t.mock.method(os, 'homedir', () => directory);
     setEnvironment(t, 'CMPACK_KEY_DIR', undefined);
     assert.match((await createRegistryClient({})).key.path, /\.config\/cmpack/);

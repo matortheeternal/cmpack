@@ -102,7 +102,7 @@ function registryError(error) {
 
 export async function createRegistryClient(options) {
     const origin = registryOrigin(
-        options.registry ?? process.env.CMPACK_REGISTRY ?? 'http://127.0.0.1:8787'
+        options.registry ?? process.env.CMPACK_REGISTRY ?? 'https://cm-registry.fly.dev'
     );
     const directory
         = options.keyDir

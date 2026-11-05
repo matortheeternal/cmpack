@@ -34,6 +34,16 @@ cmpack new template
 cmpack new exporter
 ```
 
+## Registry
+
+Publishing commands use `https://cm-registry.fly.dev` by default. Override it with
+`--registry <origin>` or the `CMPACK_REGISTRY` environment variable; the command
+option takes precedence. For example, to use a local development registry:
+
+```sh
+cmpack request-access --registry http://127.0.0.1:8787
+```
+
 ## `request-access`
 
 Requests publishing access. The command prompts for a display name, an optional
