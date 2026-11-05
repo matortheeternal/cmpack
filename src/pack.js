@@ -102,11 +102,12 @@ function getExtensionFiles(sourcePath) {
         .filter(localPath => fs.lstatSync(path.join(sourcePath, localPath)).isFile());
 }
 
-function addExtensionEntries(entries, extension) {
+function addExtensionEntries(entries, extension, outputFileName) {
     const sourceRoot = path.dirname(extension.filePath);
     const targetRoot = getCanonicalExtensionPath(extension);
     for (const localPath of getExtensionFiles(sourceRoot)) {
         const sourcePath = path.join(sourceRoot, localPath);
+        if (path.resolve(sourcePath) === path.resolve(outputFileName)) continue;
         const targetPath = path.posix.join(targetRoot, ...localPath.split(path.sep));
         entries[targetPath] = new Uint8Array(fs.readFileSync(sourcePath));
     }
@@ -114,9 +115,28 @@ function addExtensionEntries(entries, extension) {
 
 function createArchive(outputFileName, extensions) {
     const entries = {};
-    for (const extension of extensions) addExtensionEntries(entries, extension);
+    for (const extension of extensions) addExtensionEntries(entries, extension, outputFileName);
     const archive = zipSync(entries, { level: 6 });
     fs.writeFileSync(outputFileName, archive);
+}
+
+function packIndividually(extensions, options) {
+    const directory = path.resolve(options.output ?? '.');
+    const filenames = extensions.map(extension =>
+        path.join(directory, getExtensionArchiveName(extension)));
+    if (new Set(filenames).size !== filenames.length)
+        throw new Error('Extension IDs produce colliding archive filenames. Rename the IDs before packaging.');
+    fs.mkdirSync(directory, { recursive: true });
+    for (const [index, extension] of extensions.entries()) {
+        const filename = filenames[index];
+        if (fs.existsSync(filename) && !options.force) {
+            console.log(`Reusing archive ${filename}; use --force to rebuild changed sources.`);
+            continue;
+        }
+        createArchive(filename, [extension]);
+        console.log(`Packaged archive ${filename}`);
+    }
+    return filenames;
 }
 
 export default function pack(paths, options = {}) {
@@ -125,6 +145,7 @@ export default function pack(paths, options = {}) {
     if (!extensions.length)
         throw new Error('No extensions found at ' + paths.join(", "));
     validateUniqueExtensions(extensions);
+    if (options.individual) return packIndividually(extensions, options);
     const filename = getOutputFilename(extensions, options);
     if (fs.existsSync(filename) && !options.force)
         throw new Error(`Archive ${filename} exists. Use --force to overwrite.`);

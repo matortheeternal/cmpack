@@ -69,7 +69,7 @@ test('CLI prompts for an application, checks approval, and publishes existing or
     fs.cpSync(path.join(fixtures, 'bundle/game'), cwd, { recursive: true });
     result = cli(cwd, 'publish');
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /Packaged archive game-sample-game-1.2.3.cmpkg/);
+    assert.match(result.stdout, /Packaged archive .*game-sample-game-1.2.3.cmpkg/);
     assert.match(
         result.stdout,
         /Submission: submission-1.*pending review/s

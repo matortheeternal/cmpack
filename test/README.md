@@ -23,3 +23,9 @@ against a signature-verifying HTTP fixture, including automatic packaging.
 cm-registry checkout selected by `CM_REGISTRY_SOURCE` (default `../cm-registry`).
 It uses temporary storage and the real endpoint handlers to exercise approval,
 private upload/review/publication, integrity, ownership, and credential revocation.
+
+`publishIndividually.test.js` verifies separate submissions, immutable-version
+skips, retry identity reuse, preflight validation, and stopping on quota errors.
+Individual packaging tests cover archive reuse, forced rebuilds, filename
+collisions, and excluding the output archive from its own package. The registry
+integration test also submits all four extension types through the bulk API.

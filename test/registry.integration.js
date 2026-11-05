@@ -6,6 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { zipSync } from 'fflate';
 import requestAccess from '../src/requestAccess.js';
 import publish from '../src/publish.js';
+import publishIndividually from '../src/publishIndividually.js';
+import { fixtures } from './helpers.js';
 import { loadPublishingKey } from '../src/registry/publishingKey.js';
 import { sha256 } from '../src/registry/signRequest.js';
 import { workspace, confirmApplications } from './helpers.js';
@@ -82,6 +84,13 @@ test('cmpack integrates with the actual cm-registry approval, publication, owner
         () => publish(filename, { ...settings, idempotencyKey: 'duplicate-release' }),
         /duplicate_version/
     );
+
+    const bulk = await publishIndividually([path.join(fixtures, 'bundle')], {
+        ...settings, output: path.join(directory, 'packages')
+    });
+    assert.deepEqual(bulk, { submitted: 4, released: 0 });
+    // Bulk packages remain private until the administrator approves each one.
+    assert.equal((await app.request(origin + '/v1/extensions/sample-game/versions/1.2.3')).status, 404);
 
     const other = { registry: origin, keyDir: path.join(directory, 'other') };
     const otherApplication = await requestAccess({

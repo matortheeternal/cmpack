@@ -7,25 +7,27 @@ import pack from '../src/pack.js';
 import createExtension, { extensionTypes } from '../src/createExtension.js';
 import requestAccess from '../src/requestAccess.js';
 import publish from '../src/publish.js';
+import publishIndividually from '../src/publishIndividually.js';
 
 const cli = cac('cmpack');
 
 function addPackOptions(command) {
     return command
-        .option('-o, --output <path>', 'Output archive path')
+        .option('-o, --output <path>', 'Output directory (archive basename with --bundle)')
+        .option('--bundle', 'Create one combined archive (pack only)')
         .option('-f, --force', 'Overwrite existing archives');
 }
 
 async function packCommand(paths, options) {
-    await pack(paths.length ? paths : ['.'], options);
+    await pack(paths.length ? paths : ['.'], { ...options, individual: !options.bundle });
 }
 
 // Default command: pack
-addPackOptions(cli.command('[...paths]', 'Pack modules into a .cmpkg archive'))
+addPackOptions(cli.command('[...paths]', 'Create a .cmpkg archive for each extension'))
     .action(packCommand);
 
 // Explicit pack command
-addPackOptions(cli.command('pack [...paths]', 'Pack modules into a .cmpkg archive'))
+addPackOptions(cli.command('pack [...paths]', 'Create a .cmpkg archive for each extension'))
     .action(packCommand);
 
 // Create an extension
@@ -51,15 +53,20 @@ addRegistryOptions(cli.command('request-access', 'Request publishing access'))
     .action(requestAccess);
 
 addRegistryOptions(
-    addPackOptions(cli.command('publish [archive]', 'Submit a .cmpkg for review'))
+    addPackOptions(cli.command('publish [source]', 'Submit an archive or discover and submit extensions separately'))
 )
     .option(
         '--idempotency-key <key>',
         'Explicit retry identity for a replacement submission'
     )
-    .action(async (archive, options) => {
-        const archivePath = archive ?? (await pack(['.'], options));
-        await publish(archivePath, options);
+    .action(async (source, options) => {
+        if (options.bundle)
+            throw new Error('The registry accepts one extension per archive. Use pack --bundle for local bundles.');
+        if (source?.endsWith('.cmpkg')) {
+            await publish(source, options);
+            return;
+        }
+        await publishIndividually([source ?? '.'], options);
     });
 
 cli.help();

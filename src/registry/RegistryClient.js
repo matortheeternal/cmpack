@@ -97,7 +97,7 @@ async function readResponse(response) {
 function registryError(error) {
     const code = error?.code ?? 'registry_error';
     const message = errorHelp[code] ?? error?.message ?? 'Registry request failed.';
-    return new Error(`${code}: ${message}`);
+    return Object.assign(new Error(`${code}: ${message}`), { code });
 }
 
 export async function createRegistryClient(options) {

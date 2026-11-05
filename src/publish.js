@@ -3,7 +3,7 @@ import inspectPackage, { maxPackageSize } from './registry/inspectPackage.js';
 import { createRegistryClient } from './registry/RegistryClient.js';
 import { sha256 } from './registry/signRequest.js';
 
-function readPackage(archivePath) {
+export function readPackage(archivePath) {
     if (fs.statSync(archivePath).size > maxPackageSize)
         throw new Error('Package exceeds 300 MiB.');
     const bytes = new Uint8Array(fs.readFileSync(archivePath));

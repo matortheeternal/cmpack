@@ -1,31 +1,32 @@
 # cmpack
 
-`cmpack` is a CLI tool for creating, packaging, and publishing [Card Magician](https://codeberg.org/mator/card-magician) extensions.
+A CLI for creating, packaging, and publishing [Card Magician](https://codeberg.org/mator/card-magician) extensions.
 
-## default command: `pack`
+## `pack` (default command)
 
-Creates a .cmpkg archive of the specified modules
+Creates one `.cmpkg` per extension, discovering extensions recursively.
+`--output` selects an output directory (default: current directory).
+Existing archives are reused; use `--force` to rebuild changed sources.
 
 ```sh
-# pack a specific module
-cmpack game.json
-cmpack module.json
-cmpack template.json
-cmpack exporter.json
-cmpack extensions/games/magic/game.json
-# packs all modules found in a directory
-cmpack
-cmpack .
-cmpack extensions
-cmpack extensions/games
-cmpack extensions/games/magic
-# pack multiple modules
-cmpack extensions/cardparts/magic/M15/Name extensions/cardparts/magic/M15/Art
+cmpack                          # pack the current directory
+cmpack game.json                # pack one extension
+cmpack pack extensions -o packages
+```
+
+### Bundling
+
+Use `--bundle` to create one combined archive. Here, `--output` is an archive
+basename. Bundles cannot be published to the registry.
+
+```sh
+cmpack pack extensions --bundle -o all-extensions
+# creates all-extensions.cmpkg
 ```
 
 ## `new`
 
-Creates a new extension of the specified type in the working directory.
+Creates an extension in the current directory.
 
 ```sh
 cmpack new game
@@ -34,48 +35,37 @@ cmpack new template
 cmpack new exporter
 ```
 
-## Registry
-
-Publishing commands use `https://cm-registry.fly.dev` by default. Override it with
-`--registry <origin>` or the `CMPACK_REGISTRY` environment variable; the command
-option takes precedence. For example, to use a local development registry:
-
-```sh
-cmpack request-access --registry http://127.0.0.1:8787
-```
-
 ## `request-access`
 
-Requests publishing access. The command prompts for a display name, an optional
-contact email, and a description of the extensions you intend to publish.
-
-The command can also be used to check the status of your access request. Requests are
-approved manually.
+Requests publishing access or checks your existing request's status.
+Follow the prompts and confirm to submit; approval is manual.
 
 ```sh
 cmpack request-access
 ```
 
-Review the printed details and answer `yes` to submit. Answer `no` to enter all
-fields again. Ending input before confirmation cancels the request.
-
 ## `publish`
 
-Builds or accepts an existing `.cmpkg` and submits it for human review.
-
-With no archive argument, the current directory is packaged. Publication supports **one
-extension per archive**.
-
-There is a size limit of 300 MiB and 10,000 entries.
+Packages extensions or accepts an existing `.cmpkg` and submits for review.
+With no argument, uses the current directory. Each archive must contain one
+extension, at most 300 MiB and 10,000 entries.
 
 ```sh
 cmpack publish
-cmpack publish game-magic-0.1.cmpkg
+cmpack publish game-magic-0.1.1.cmpkg
+cmpack publish extensions -o packages  # bulk submit, one archive per extension
 ```
 
-## `version`
+Bulk submissions reuse archives and skip released versions. Rerun after a failure
+to resume. Use `--force` to rebuild changed sources; released versions require a
+version bump. Submissions remain private until approved.
 
-Prints the current version of `cmpack`.
+## Registry
+
+Defaults to `https://cm-registry.fly.dev`. Override with `--registry <origin>`
+or `CMPACK_REGISTRY`; the command option takes precedence.
+
+## `version`
 
 ```sh
 cmpack version
