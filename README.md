@@ -14,6 +14,30 @@ cmpack game.json                # pack one extension
 cmpack pack extensions -o packages
 ```
 
+### Choosing files
+
+By default every file in the extension's folder is packaged. To package only
+built output, list it in the metadata file's `files` array. Entries are paths
+or globs relative to the extension folder; a folder includes everything inside it.
+
+```json
+{
+  "id": "magic",
+  "version": "0.2.0",
+  "files": ["main.js", "main.css", "hljsMtg.css", "assets/"]
+}
+```
+
+The metadata file is always included. `node_modules`, dotfiles and dot-folders,
+and `.cmpkg` archives are always excluded, even when `files` lists them. An
+entry that matches nothing prints a warning.
+
+Use `--dry-run` to list each archive's files and sizes without writing anything:
+
+```sh
+cmpack --dry-run
+```
+
 ### Bundling
 
 Use `--bundle` to create one combined archive. Here, `--output` is an archive

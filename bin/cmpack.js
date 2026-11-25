@@ -24,10 +24,12 @@ async function packCommand(paths, options) {
 
 // Default command: pack
 addPackOptions(cli.command('[...paths]', 'Create a .cmpkg archive for each extension'))
+    .option('--dry-run', 'List the files each archive would contain without writing it')
     .action(packCommand);
 
 // Explicit pack command
 addPackOptions(cli.command('pack [...paths]', 'Create a .cmpkg archive for each extension'))
+    .option('--dry-run', 'List the files each archive would contain without writing it')
     .action(packCommand);
 
 // Create an extension

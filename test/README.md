@@ -7,6 +7,9 @@ subprocesses, and enforces minimums of 98%, 98%, and 93% respectively.
 copied bytes, and checks preservation of existing files and invalid arguments.
 `pack.test.js` exercises the API and CLI, extracts actual ZIP archives, and
 checks every entry's path and bytes, naming, overwrite options, and failures.
+It also builds extensions with sources, dependencies, and dotfiles in temporary
+folders to cover default exclusions, `files` includes, invalid `files` values,
+unmatched-entry warnings, and `--dry-run` listings.
 
 `fixtures/pack/` contains real input files: all four extension types, a nested
 asset directory with binary content, unrelated files, metadata missing naming

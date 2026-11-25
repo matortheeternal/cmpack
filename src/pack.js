@@ -97,25 +97,90 @@ function getCanonicalExtensionPath(extension) {
     return path.posix.join(...pathParts);
 }
 
-function getExtensionFiles(sourcePath) {
-    return fs.readdirSync(sourcePath, { recursive: true })
-        .filter(localPath => fs.lstatSync(path.join(sourcePath, localPath)).isFile());
+function isExcludedPath(localPath) {
+    const parts = localPath.split('/');
+    return parts.some(part => part === 'node_modules' || part.startsWith('.'))
+        || localPath.endsWith('.cmpkg');
 }
 
-function addExtensionEntries(entries, extension, outputFileName) {
+function normalizeFilePattern(pattern, extension) {
+    if (typeof pattern !== 'string' || !pattern.trim())
+        throw new Error(`Extension "${extension.metadata.id}" has an invalid "files" entry: ${JSON.stringify(pattern)}`);
+    const normalized = path.posix.normalize(pattern.trim().replaceAll('\\', '/')).replace(/\/+$/, '');
+    if (path.posix.isAbsolute(normalized) || normalized === '..' || normalized.startsWith('../'))
+        throw new Error(`Extension "${extension.metadata.id}" has a "files" entry outside its folder: ${pattern}`);
+    return normalized;
+}
+
+function getFilePatterns(extension) {
+    const { files } = extension.metadata;
+    if (files === undefined) return null;
+    if (!Array.isArray(files))
+        throw new Error(`Extension "${extension.metadata.id}" has a "files" value that is not an array`);
+    return files.map(pattern => ({ pattern, normalized: normalizeFilePattern(pattern, extension) }));
+}
+
+function matchesFilePattern(localPath, pattern) {
+    if (pattern === '.') return true;
+    return localPath === pattern
+        || localPath.startsWith(pattern + '/')
+        || path.posix.matchesGlob(localPath, pattern);
+}
+
+function getExtensionFiles(extension) {
+    const sourceRoot = path.dirname(extension.filePath);
+    const metadataPath = path.basename(extension.filePath);
+    const patterns = getFilePatterns(extension);
+    const candidates = fs.readdirSync(sourceRoot, { recursive: true })
+        .map(localPath => localPath.split(path.sep).join('/'))
+        .filter(localPath => !isExcludedPath(localPath))
+        .filter(localPath => fs.lstatSync(path.join(sourceRoot, localPath)).isFile());
+    if (!patterns) return candidates.sort();
+    for (const { pattern, normalized } of patterns) {
+        if (!candidates.some(localPath => matchesFilePattern(localPath, normalized)))
+            console.warn(`Warning: "files" entry "${pattern}" in ${extension.filePath} matched no files.`);
+    }
+    return candidates
+        .filter(localPath => localPath === metadataPath
+            || patterns.some(({ normalized }) => matchesFilePattern(localPath, normalized)))
+        .sort();
+}
+
+function addExtensionEntries(entries, extension) {
     const sourceRoot = path.dirname(extension.filePath);
     const targetRoot = getCanonicalExtensionPath(extension);
-    for (const localPath of getExtensionFiles(sourceRoot)) {
-        const sourcePath = path.join(sourceRoot, localPath);
-        if (path.resolve(sourcePath) === path.resolve(outputFileName)) continue;
-        const targetPath = path.posix.join(targetRoot, ...localPath.split(path.sep));
-        entries[targetPath] = new Uint8Array(fs.readFileSync(sourcePath));
+    for (const localPath of getExtensionFiles(extension)) {
+        const sourcePath = path.join(sourceRoot, ...localPath.split('/'));
+        entries[path.posix.join(targetRoot, localPath)] = new Uint8Array(fs.readFileSync(sourcePath));
     }
+}
+
+function formatSize(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+    return `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
+}
+
+function printDryRun(filename, extensions) {
+    console.log(`Would package archive ${filename}`);
+    let total = 0;
+    let count = 0;
+    for (const extension of extensions) {
+        const sourceRoot = path.dirname(extension.filePath);
+        const targetRoot = getCanonicalExtensionPath(extension);
+        for (const localPath of getExtensionFiles(extension)) {
+            const size = fs.statSync(path.join(sourceRoot, ...localPath.split('/'))).size;
+            total += size;
+            count++;
+            console.log(`  ${formatSize(size).padStart(10)}  ${path.posix.join(targetRoot, localPath)}`);
+        }
+    }
+    console.log(`  ${count} files, ${formatSize(total)} uncompressed`);
 }
 
 function createArchive(outputFileName, extensions) {
     const entries = {};
-    for (const extension of extensions) addExtensionEntries(entries, extension, outputFileName);
+    for (const extension of extensions) addExtensionEntries(entries, extension);
     const archive = zipSync(entries, { level: 6 });
     fs.writeFileSync(outputFileName, archive);
 }
@@ -126,6 +191,10 @@ function packIndividually(extensions, options) {
         path.join(directory, getExtensionArchiveName(extension)));
     if (new Set(filenames).size !== filenames.length)
         throw new Error('Extension IDs produce colliding archive filenames. Rename the IDs before packaging.');
+    if (options.dryRun) {
+        for (const [index, extension] of extensions.entries()) printDryRun(filenames[index], [extension]);
+        return filenames;
+    }
     fs.mkdirSync(directory, { recursive: true });
     for (const [index, extension] of extensions.entries()) {
         const filename = filenames[index];
@@ -147,6 +216,10 @@ export default function pack(paths, options = {}) {
     validateUniqueExtensions(extensions);
     if (options.individual) return packIndividually(extensions, options);
     const filename = getOutputFilename(extensions, options);
+    if (options.dryRun) {
+        printDryRun(filename, extensions);
+        return filename;
+    }
     if (fs.existsSync(filename) && !options.force)
         throw new Error(`Archive ${filename} exists. Use --force to overwrite.`);
     createArchive(filename, extensions);
