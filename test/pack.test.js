@@ -231,6 +231,42 @@ for (const [files, message] of invalidFiles) {
     });
 }
 
+test('discovery skips node_modules and hidden folders but still searches explicit hidden paths', t => {
+    const cwd = workspace(t);
+    const game = fs.readFileSync(path.join(fixtures, 'bundle/game/game.json'));
+    const stale = JSON.stringify({ id: 'sample-game', version: '0.0' });
+    writeTree(cwd, {
+        'extensions/games/sample/game.json': game,
+        // Stale build output and dependencies that would otherwise collide.
+        'dist/.fr-build/extensions/games/sample/game.json': stale,
+        'dist/.fr-build/extensions/games/old/game.json': stale,
+        'node_modules/pkg/game.json': stale,
+        'extensions/node_modules/pkg/game.json': stale,
+        '.git/game.json': stale
+    });
+    const output = path.join(cwd, 'packages');
+    const files = pack([cwd], { individual: true, output });
+    assert.deepEqual(files, [path.join(output, 'game-sample-game-1.2.3.cmpkg')]);
+    assert.throws(() => pack([path.join(cwd, 'dist/.fr-build')], { individual: true, output }),
+        /Duplicate extension id/);
+});
+
+test('duplicate id errors name both conflicting metadata files', t => {
+    const cwd = workspace(t);
+    writeTree(cwd, {
+        'a/module.json': JSON.stringify({ id: 'game/Name', version: '1.0.0' }),
+        'b/module.json': JSON.stringify({ id: 'game/Name', version: '0.0' })
+    });
+    t.mock.method(process, 'cwd', () => cwd);
+    assert.throws(() => pack([cwd], { individual: true, dryRun: true }), {
+        message: `Duplicate extension id "game/Name" found in ${path.join('a', 'module.json')} `
+            + `and ${path.join('b', 'module.json')}.`
+    });
+    const outside = path.join(fixtures, 'invalid/duplicate/game.json');
+    assert.throws(() => pack([path.join(fixtures, 'bundle/game'), outside]),
+        { message: new RegExp(`found in .*game\\.json and ${outside.replace(/[.\\/]/g, '\\$&')}\\.$`) });
+});
+
 test('dry run lists entries and sizes without writing archives in either mode', t => {
     const cwd = workspace(t);
     const source = builtGame(cwd, { files: ['main.js', 'assets/'] });

@@ -40,6 +40,14 @@ function trackExtension(filePath) {
     return { metadata, filePath, extensionFolder };
 }
 
+// Folders skipped while discovering extensions: dependencies, VCS data, and
+// hidden build output (e.g. Electron Forge's dist/.fr-* staging folders),
+// which can hold stale copies of extensions. Explicitly passed paths are
+// always searched.
+function isIgnoredFolderName(name) {
+    return name === 'node_modules' || name.startsWith('.');
+}
+
 function getExtensionsInFolder(folderPath) {
     const localPaths = fs.readdirSync(folderPath);
     for (const localPath of localPaths) {
@@ -49,7 +57,7 @@ function getExtensionsInFolder(folderPath) {
     }
     return localPaths.map(localPath => {
         const fileOrFolderPath = path.join(folderPath, localPath);
-        return isFolder(fileOrFolderPath)
+        return !isIgnoredFolderName(localPath) && isFolder(fileOrFolderPath)
             ? getExtensionsInFolder(fileOrFolderPath)
             : [];
     }).flat().filter(Boolean);
@@ -63,13 +71,24 @@ function getExtensionsFromPath(fileOrFolderPath) {
     console.warn('No extensions found at ', fileOrFolderPath);
 }
 
+function displayPath(filePath) {
+    const relative = path.relative(process.cwd(), filePath);
+    return relative && !relative.startsWith('..') && !path.isAbsolute(relative)
+        ? relative
+        : filePath;
+}
+
 function validateUniqueExtensions(extensions) {
-    const seenIds = new Set();
+    const seenPaths = new Map();
     for (const extension of extensions) {
         const id = extension.metadata.id;
-        if (seenIds.has(id))
-            throw new Error(`Duplicate extension id "${id}" found.`);
-        seenIds.add(id);
+        if (seenPaths.has(id)) {
+            throw new Error(
+                `Duplicate extension id "${id}" found in `
+                + `${displayPath(seenPaths.get(id))} and ${displayPath(extension.filePath)}.`
+            );
+        }
+        seenPaths.set(id, extension.filePath);
     }
 }
 
