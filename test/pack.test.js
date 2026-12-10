@@ -301,3 +301,10 @@ test('CLI --dry-run works for both aliases and writes nothing', t => {
         assert.equal(fs.existsSync(path.join(cwd, 'game-built-1.0.0.cmpkg')), false);
     }
 });
+
+test('pack places cardskins in their game\'s cardskins folder', t => {
+    const cwd = workspace(t);
+    const output = path.join(cwd, 'cardskin.cmpkg');
+    pack([path.join(fixtures, 'cardskin')], { output: output.slice(0, -6) });
+    assertArchive(output, [['cardskin', 'sample-game/cardskins/sample-cardskin']]);
+});

@@ -7,7 +7,8 @@ const extensionMetadataFilenames = {
     'module.json': 'cardparts',
     'exporter.json': 'exporters',
     'game.json': 'games',
-    'template.json': 'templates'
+    'template.json': 'templates',
+    'cardskin.json': 'cardskins'
 };
 
 function verifyPathsExist(paths) {

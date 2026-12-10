@@ -6,7 +6,8 @@ const manifests = {
     'module.json': { type: 'cardpart', folder: 'cardparts' },
     'exporter.json': { type: 'exporter', folder: 'exporters' },
     'template.json': { type: 'template', folder: 'templates' },
-    'game.json': { type: 'game', folder: 'games' }
+    'game.json': { type: 'game', folder: 'games' },
+    'cardskin.json': { type: 'cardskin', folder: 'cardskins' }
 };
 const validId = value =>
     typeof value === 'string' &&
