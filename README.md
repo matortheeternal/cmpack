@@ -2,6 +2,11 @@
 
 A CLI for creating, packaging, and publishing [Card Magician](https://codeberg.org/mator/card-magician) extensions.
 
+To install, use:
+```
+npm i -g cmpack
+```
+
 ## `pack` (default command)
 
 Creates one `.cmpkg` per extension, discovering extensions recursively.
