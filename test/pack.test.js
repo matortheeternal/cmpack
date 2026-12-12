@@ -308,3 +308,54 @@ test('pack places cardskins in their game\'s cardskins folder', t => {
     pack([path.join(fixtures, 'cardskin')], { output: output.slice(0, -6) });
     assertArchive(output, [['cardskin', 'sample-game/cardskins/sample-cardskin']]);
 });
+
+test('pack rejects case-conflicting files, directories, archive names, and unsafe segments', t => {
+    const cwd = workspace(t);
+    const fileConflict = path.join(cwd, 'file-conflict');
+    writeTree(fileConflict, {
+        'module.json': JSON.stringify({ id: 'magic/Color', gameId: 'magic', version: '1.0.0' }),
+        'src/ColoredAsset.js': 'export default class {}',
+        'src/coloredAsset.js': 'export default function() {}'
+    });
+    assert.throws(
+        () => pack([fileConflict], { output: path.join(cwd, 'file-conflict') }),
+        /Case-conflicting archive paths/
+    );
+    assert.throws(
+        () => pack([fileConflict], { output: path.join(cwd, 'file-conflict'), dryRun: true }),
+        /Case-conflicting archive paths/
+    );
+
+    const dirConflict = path.join(cwd, 'dir-conflict');
+    writeTree(dirConflict, {
+        'module.json': JSON.stringify({ id: 'magic/Dir', gameId: 'magic', version: '1.0.0' }),
+        'Assets/a.png': 'a',
+        'assets/b.png': 'b'
+    });
+    assert.throws(
+        () => pack([dirConflict], { output: path.join(cwd, 'dir-conflict') }),
+        /Case-conflicting archive directories/
+    );
+
+    const unsafeFile = path.join(cwd, 'unsafe-file');
+    writeTree(unsafeFile, {
+        'module.json': JSON.stringify({ id: 'magic/Unsafe', gameId: 'magic', version: '1.0.0' }),
+        'src/NUL.txt': 'bad'
+    });
+    assert.throws(
+        () => pack([unsafeFile], { output: path.join(cwd, 'unsafe-file') }),
+        /Windows reserved name/
+    );
+
+    const caseNames = ['first', 'second'].map((name, i) => {
+        const directory = path.join(cwd, `case-${name}`);
+        fs.mkdirSync(directory);
+        const file = path.join(directory, 'game.json');
+        fs.writeFileSync(file, JSON.stringify({ id: i ? 'demo' : 'Demo', version: '1.0.0' }));
+        return file;
+    });
+    assert.throws(
+        () => pack(caseNames, { individual: true, output: path.join(cwd, 'case-out') }),
+        /colliding archive filenames/
+    );
+});

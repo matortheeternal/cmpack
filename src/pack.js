@@ -3,6 +3,10 @@ import path from 'node:path';
 import { zipSync } from 'fflate';
 import sanitize from 'sanitize-filename';
 
+const WINDOWS_RESERVED_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
+const TRAILING_DOT_OR_SPACE = /[. ]$/;
+const UNSAFE_PATH_CHARS = /[<>:"|?*\x00-\x1f\x7f]/;
+
 const extensionMetadataFilenames = {
     'module.json': 'cardparts',
     'exporter.json': 'exporters',
@@ -181,26 +185,70 @@ function formatSize(bytes) {
     return `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
 }
 
+function validatePathSegment(segment, entryPath) {
+    if (WINDOWS_RESERVED_NAME.test(segment))
+        throw new Error(`Archive path "${entryPath}" uses Windows reserved name "${segment}".`);
+    if (TRAILING_DOT_OR_SPACE.test(segment))
+        throw new Error(`Archive path "${entryPath}" has a trailing dot or space in "${segment}".`);
+    if (UNSAFE_PATH_CHARS.test(segment))
+        throw new Error(`Archive path "${entryPath}" contains a cross-platform unsafe character in "${segment}".`);
+}
+
+function validateArchivePaths(entryPaths) {
+    const seenFiles = new Map();
+    const seenDirs = new Map();
+    for (const entryPath of entryPaths) {
+        const lower = entryPath.toLowerCase();
+        const existingFile = seenFiles.get(lower);
+        if (existingFile && existingFile !== entryPath)
+            throw new Error(`Case-conflicting archive paths: "${existingFile}" and "${entryPath}".`);
+        seenFiles.set(lower, entryPath);
+
+        const segments = entryPath.split('/');
+        for (const segment of segments) validatePathSegment(segment, entryPath);
+
+        let prefix = '';
+        for (let i = 0; i < segments.length - 1; i++) {
+            prefix = prefix ? `${prefix}/${segments[i]}` : segments[i];
+            const lowerDir = prefix.toLowerCase();
+            const existingDir = seenDirs.get(lowerDir);
+            if (existingDir && existingDir !== prefix) {
+                throw new Error(
+                    `Case-conflicting archive directories: "${existingDir}" and "${prefix}" (from "${entryPath}").`
+                );
+            }
+            seenDirs.set(lowerDir, prefix);
+        }
+    }
+}
+
 function printDryRun(filename, extensions) {
-    console.log(`Would package archive ${filename}`);
-    let total = 0;
-    let count = 0;
+    const planned = [];
     for (const extension of extensions) {
         const sourceRoot = path.dirname(extension.filePath);
         const targetRoot = getCanonicalExtensionPath(extension);
         for (const localPath of getExtensionFiles(extension)) {
-            const size = fs.statSync(path.join(sourceRoot, ...localPath.split('/'))).size;
-            total += size;
-            count++;
-            console.log(`  ${formatSize(size).padStart(10)}  ${path.posix.join(targetRoot, localPath)}`);
+            planned.push({
+                entryPath: path.posix.join(targetRoot, localPath),
+                sourcePath: path.join(sourceRoot, ...localPath.split('/'))
+            });
         }
     }
-    console.log(`  ${count} files, ${formatSize(total)} uncompressed`);
+    validateArchivePaths(planned.map(item => item.entryPath));
+    console.log(`Would package archive ${filename}`);
+    let total = 0;
+    for (const { entryPath, sourcePath } of planned) {
+        const size = fs.statSync(sourcePath).size;
+        total += size;
+        console.log(`  ${formatSize(size).padStart(10)}  ${entryPath}`);
+    }
+    console.log(`  ${planned.length} files, ${formatSize(total)} uncompressed`);
 }
 
 function createArchive(outputFileName, extensions) {
     const entries = {};
     for (const extension of extensions) addExtensionEntries(entries, extension);
+    validateArchivePaths(Object.keys(entries));
     const archive = zipSync(entries, { level: 6 });
     fs.writeFileSync(outputFileName, archive);
 }
@@ -209,7 +257,7 @@ function packIndividually(extensions, options) {
     const directory = path.resolve(options.output ?? '.');
     const filenames = extensions.map(extension =>
         path.join(directory, getExtensionArchiveName(extension)));
-    if (new Set(filenames).size !== filenames.length)
+    if (new Set(filenames.map(name => name.toLowerCase())).size !== filenames.length)
         throw new Error('Extension IDs produce colliding archive filenames. Rename the IDs before packaging.');
     if (options.dryRun) {
         for (const [index, extension] of extensions.entries()) printDryRun(filenames[index], [extension]);
