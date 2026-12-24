@@ -24,12 +24,14 @@ const errorHelp = {
     invalid_package: 'Fix the package manifest or archive, then rebuild it.'
 };
 
-function registryOrigin(value) {
+export const DEFAULT_REGISTRY = 'https://cm-registry.fly.dev';
+
+export function registryOrigin(value) {
     const url = new URL(value);
     validateProtocol(url);
     if (url.pathname !== '/' || url.search || url.hash || url.username || url.password)
         throw new Error(
-            '--registry must be an origin without a path, query, or credentials.'
+            'Registry URL must be an origin without a path, query, or credentials.'
         );
     return url.origin;
 }
@@ -102,7 +104,7 @@ function registryError(error) {
 
 export async function createRegistryClient(options) {
     const origin = registryOrigin(
-        options.registry ?? process.env.CMPACK_REGISTRY ?? 'https://cm-registry.fly.dev'
+        options.registry ?? process.env.CMPACK_REGISTRY ?? DEFAULT_REGISTRY
     );
     const directory
         = options.keyDir
@@ -110,4 +112,32 @@ export async function createRegistryClient(options) {
         ?? join(os.homedir(), '.config', 'cmpack');
     const key = await loadPublishingKey(directory);
     return new RegistryClient(origin, key);
+}
+
+export async function fetchCatalog(originOption, fetcher = fetch) {
+    const origin = registryOrigin(
+        originOption ?? process.env.CMPACK_REGISTRY ?? DEFAULT_REGISTRY
+    );
+    const catalog = new Map();
+    let offset = 0;
+    while (offset !== null) {
+        let response;
+        try {
+            response = await fetcher(
+                `${origin}/v1/extensions?limit=100&offset=${offset}`,
+                { redirect: 'error', signal: AbortSignal.timeout(30000) }
+            );
+        } catch {
+            throw new Error(`Could not reach ${origin}. Check the registry URL and retry.`);
+        }
+        const result = await readResponse(response);
+        for (const item of result.extensions ?? []) {
+            catalog.set(item.id, {
+                version: item.metadata?.version ?? null,
+                updated: item.updated ?? null
+            });
+        }
+        offset = result.nextOffset ?? null;
+    }
+    return { origin, catalog };
 }

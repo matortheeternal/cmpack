@@ -53,6 +53,22 @@ cmpack pack extensions --bundle -o all-extensions
 # creates all-extensions.cmpkg
 ```
 
+## `diff`
+
+Reports which extensions changed in git history since a baseline ref, along with
+their commits and any uncommitted working-tree changes. Defaults to the current
+directory and the latest reachable git tag.
+
+```sh
+cmpack diff                              # changes since latest git tag
+cmpack diff extensions --since v0.4.0    # changes since a tag, branch, or commit
+cmpack diff --check                      # also compare versions against the registry
+cmpack diff --check https://cm-registry.fly.dev
+cmpack diff --json                       # machine-readable JSON output
+```
+
+Use `--include-merges` to include merge commits (excluded by default).
+
 ## `new`
 
 Creates an extension in the current directory.

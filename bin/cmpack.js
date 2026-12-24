@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 
+import fs from 'node:fs';
 import { cac } from 'cac';
 import pkg from '../package.json' with { type: 'json' };
 
 import pack from '../src/pack.js';
+import diff from '../src/diff.js';
 import createExtension, { extensionTypes } from '../src/createExtension.js';
 import requestAccess from '../src/requestAccess.js';
 import publish from '../src/publish.js';
@@ -31,6 +33,22 @@ addPackOptions(cli.command('[...paths]', 'Create a .cmpkg archive for each exten
 addPackOptions(cli.command('pack [...paths]', 'Create a .cmpkg archive for each extension'))
     .option('--dry-run', 'List the files each archive would contain without writing it')
     .action(packCommand);
+
+// Show extension changes from git history
+cli.command('diff [...paths]', 'Show extension changes since a git ref')
+    .option('--since <ref>', 'Git ref to compare from (default: latest reachable tag)')
+    .option('--check [origin]', 'Compare local versions against the registry catalog')
+    .option('--json', 'Output report as JSON')
+    .option('--include-merges', 'Include merge commits')
+    .action(async (paths, options) => {
+        let targetPaths = paths;
+        let check = options.check;
+        if (typeof check === 'string' && !check.includes('://') && fs.existsSync(check)) {
+            targetPaths = [check, ...paths];
+            check = true;
+        }
+        await diff(targetPaths.length ? targetPaths : ['.'], { ...options, check });
+    });
 
 // Create an extension
 cli.command(
